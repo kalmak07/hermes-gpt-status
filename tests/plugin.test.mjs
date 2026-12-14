@@ -3,6 +3,23 @@ import {test} from 'node:test';
 import {readFileSync, existsSync} from 'node:fs';
 import {QueryClient} from '@tanstack/query-core';
 const file = new URL('../desktop/plugin.js', import.meta.url);
+test('provider preferences preserve GPT by default and allow hiding everything', async () => {
+  const {selectedProviders} = await load();
+  assert.deepEqual(selectedProviders(null), ['openai-codex']);
+  assert.deepEqual(selectedProviders([]), []);
+  assert.deepEqual(selectedProviders(['deepseek', 'deepseek', '../bad', 'qwen-oauth']), ['deepseek', 'qwen-oauth']);
+});
+test('generic windows preserve scope, never aggregate accounts, and accept plan gauges', async () => {
+  const {providerWindows} = await load();
+  assert.deepEqual(providerWindows({usage:{accounts:[{state:'ready'}, {state:'unknown'}],windows:[{label:'Weekly',used_percent:10}]}}), []);
+  assert.deepEqual(providerWindows({usage:{windows:[{label:'Opus week',used_percent:25,scope:'model'}]}}), [{label:'Opus week',used_percent:25,scope:'model'}]);
+  assert.equal(providerWindows({plan_usage:{gauges:[{label:'week',left_fraction:0.75}]}})[0].used_percent, 25);
+});
+test('deepseek balance preserves currency and zero without inventing missing balances', async () => {
+  const {balanceTexts} = await load();
+  assert.deepEqual(balanceTexts({balances:[{currency:'CNY',amount:'3.06'},{currency:'USD',amount:'0.00'},{currency:'USD',amount:null}]}), ['3,06 CNY','0 USD']);
+  assert.deepEqual(balanceTexts({state:'unavailable'}), []);
+});
 test('quota is ready for a known profile before the chat runtime exists', async () => {
   const {scopeReady} = await load();
   assert.equal(scopeReady('open', false, false, 'default', 'default'), true);
@@ -23,7 +40,7 @@ test('background completion refreshes only the matching context cache', async ()
 const window = (label, used_percent, resets_at) => ({label, used_percent, resets_at});
 async function load() {
   assert.ok(existsSync(file), 'desktop plugin is not implemented');
-  const source = 'const host = {};\n' + readFileSync(file, 'utf8').replace(/^import .*;\r?\n/gm, '');
+  const source = 'const host = {}; const atom = value => ({ get: () => value, set: next => { value = next; } });\n' + readFileSync(file, 'utf8').replace(/^import .*;\r?\n/gm, '');
   return import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 }
 test('adds two ordered chips to the right status bar', async () => {

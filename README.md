@@ -23,13 +23,19 @@ In Desktop, enable **GPT Status** in the plugin settings if it isn't already act
 
 To install manually, copy [`desktop/plugin.js`](desktop/plugin.js) to `desktop-plugins/gpt-status/plugin.js` under your Desktop Hermes home.
 
+## Choose providers
+
+Open **Settings → Plugins → Лимиты и балансы**. Codex is selected by default; you can also select Claude, DeepSeek, Qwen connections, OpenRouter, Nous, and other providers from the Hermes catalog. The bar shows remaining quota when Hermes returns numeric windows. It does not merge multiple accounts or turn model rate limits into monetary balances.
+
+DeepSeek API balance uses the optional package backend and the active profile's existing `DEEPSEEK_API_KEY`; enable the package for that profile. A manual copy of `desktop/plugin.js` alone cannot provide this balance. The selected DeepSeek indicator makes a read-only request to `api.deepseek.com/user/balance` through the backend; the key never reaches the Desktop renderer. Other balances, including OpenAI API and Qwen billing, are not inferred from usage estimates.
+
 ## When a number is missing
 
 Hermes may need a little time to fetch the quota. If the provider doesn't report a window or Hermes can't identify one account unambiguously, the plugin shows `—` rather than guessing. A cold chat with no cached context reading may also show `—` until Hermes reports its context, often after its next response.
 
 ## Data and permissions
 
-The plugin reads quota and context through the existing Hermes gateway (`model.options`, `session.context_breakdown`, and streamed usage). Hermes handles its normal provider quota checks. The plugin does not call OpenAI directly, read credentials or chat history, run shell commands, make model requests, send telemetry, or update itself. It stores only the latest numeric context reading and estimate flag for up to 200 chats, keyed by connection, profile, and chat ID in the plugin's local Desktop storage. Countdown ticks run locally while the popup is open.
+The plugin reads quota and context through the existing Hermes gateway (`model.options`, `session.context_breakdown`, and streamed usage). Hermes handles its normal provider quota checks. The plugin does not call OpenAI directly, read chat history or credential files, run shell commands, make model requests, send telemetry, or update itself. For the optional DeepSeek request it resolves the existing API key through Hermes's profile-scoped credential API. Desktop storage contains the provider selections and the latest numeric context reading and estimate flag for up to 200 chats, keyed by connection, profile, and chat ID. Countdown ticks run locally while the popup is open.
 
 ## Development
 
