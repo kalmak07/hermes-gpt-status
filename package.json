@@ -1,0 +1,10 @@
+{
+  "name": "hermes-gpt-status",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=22" },
+  "devDependencies": { "@tanstack/query-core": "5.104.1" }
+}
