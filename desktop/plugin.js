@@ -3,10 +3,107 @@ import { useEffect, useState } from 'react';
 import { jsx } from 'react/jsx-runtime';
 
 const empty = { get: () => null, subscribe: () => () => {} };
-const ru = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
-const exact = new Intl.NumberFormat('ru-RU');
+const EN = {
+  "context": "Context",
+  "k": "k",
+  "h": "h",
+  "d": "d",
+  "m": "m",
+  "five": "5 hours",
+  "week": "Weekly",
+  "unknownReset": "reset time unknown",
+  "refreshing": "waiting for quota refresh",
+  "underMinute": "resets in less than a minute",
+  "resetsIn": "resets in",
+  "models": "models",
+  "qwen": "Qwen subscription",
+  "balance": "API balance",
+  "noKey": "No DeepSeek key for this profile.",
+  "noBalance": "Balance unavailable. Check the plugin backend and active profile.",
+  "pooled": "Multiple accounts: quotas are not combined.",
+  "noQuota": "Hermes did not report quota or balance for this connection.",
+  "intro": "Choose providers to show in the status bar. A dash means no reading is available. Changes are saved automatically.",
+  "loading": "Hermes is loading chat context.",
+  "noContext": "No context reading yet. It usually appears after a reply.",
+  "cached": "Last saved reading",
+  "estimate": "Estimate",
+  "tokens": "tokens in the current chat context",
+  "language": "Language",
+  "custom": "Custom translation",
+  "copy": "Copy prompt for your AI",
+  "apply": "Apply translation",
+  "json": "Translation JSON",
+  "invalid": "Invalid translation JSON. Check the locale and string values.",
+  "copied": "Prompt copied.",
+  "copyError": "Clipboard unavailable. Copy the prompt from the field below.",
+  "customHelp": "Give the prompt to your AI, then paste its JSON reply below. The plugin does not call any AI service.",
+  "gd": "7d",
+  "gh": "5h"
+};
+const RU = {
+  "context": "Контекст",
+  "k": " тыс.",
+  "h": " ч",
+  "d": " д",
+  "m": " мин",
+  "five": "5 часов",
+  "week": "Неделя",
+  "unknownReset": "время сброса неизвестно",
+  "refreshing": "ждём обновления лимита",
+  "underMinute": "до сброса меньше минуты",
+  "resetsIn": "сброс через",
+  "models": "модели",
+  "qwen": "Qwen подписка",
+  "balance": "Баланс API",
+  "noKey": "Нет ключа DeepSeek в этом профиле.",
+  "noBalance": "Баланс недоступен. Проверь серверную часть плагина и активный профиль.",
+  "pooled": "Несколько аккаунтов: квоты не объединяются.",
+  "noQuota": "Hermes не получил квоту или баланс для этого подключения.",
+  "intro": "Выбери провайдеров для нижней полосы. Прочерк означает, что показатель недоступен. Настройки сохраняются сразу.",
+  "loading": "Hermes запрашивает контекст чата.",
+  "noContext": "Hermes ещё не сообщил контекст этого чата. Обычно он появляется после ответа.",
+  "cached": "Последнее сохранённое значение",
+  "estimate": "Оценка",
+  "tokens": "токенов в контексте текущего чата",
+  "language": "Язык",
+  "custom": "Свой перевод",
+  "copy": "Скопировать промпт для своего ИИ",
+  "apply": "Применить перевод",
+  "json": "JSON перевода",
+  "invalid": "Некорректный JSON. Проверь код языка и текстовые значения.",
+  "copied": "Промпт скопирован.",
+  "copyError": "Буфер обмена недоступен. Скопируй промпт из поля ниже.",
+  "customHelp": "Отправь промпт своему ИИ и вставь сюда полученный JSON. Сам плагин не вызывает ИИ.",
+  "gd": "7д",
+  "gh": "5ч"
+};
+const ENGLISH = {locale:'en', strings:EN};
+export function parseTranslation(raw) {
+  if (typeof raw !== 'string' || raw.length > 20000) throw new Error('Invalid translation');
+  const pack = JSON.parse(raw);
+  if (typeof pack?.locale !== 'string' || !pack.locale.trim() || pack.locale.length > 64 ||
+      !pack.strings || typeof pack.strings !== 'object' || Array.isArray(pack.strings)) throw new Error('Invalid translation');
+  const [locale] = Intl.getCanonicalLocales(pack.locale);
+  const entries = Object.entries(pack.strings).filter(([key]) => Object.hasOwn(EN, key));
+  if (!entries.length || entries.some(([,value]) => typeof value !== 'string' || !value.trim() || value.length > 500)) throw new Error('Invalid translation');
+  return {locale, strings:Object.fromEntries(entries)};
+}
+export function languageStrings(settings) {
+  if (settings?.mode === 'ru') return {locale:'ru', strings:RU};
+  if (settings?.mode === 'custom') {
+    try {
+      const pack = parseTranslation(JSON.stringify(settings.pack));
+      return {locale:pack.locale, strings:{...EN,...pack.strings}};
+    } catch { return ENGLISH; }
+  }
+  return ENGLISH;
+}
+const fmt = (n, lang, digits = 1) => new Intl.NumberFormat(lang.locale, {maximumFractionDigits:digits}).format(n);
+const translationPrompt = `Translate this GPT Status UI JSON into YOUR_TARGET_LANGUAGE. Set locale to its BCP 47 code. Translate only string values, keep all keys and intentional spaces, preserve brands and return only JSON, no markdown.
+
+${JSON.stringify({locale:'en', strings:EN}, null, 2)}`;
 const valid = n => Number.isFinite(n) && n >= 0;
-const providerNames = new Map(Object.entries({ 'openai-codex':'GPT (Codex)', openai:'OpenAI API', anthropic:'Claude', deepseek:'DeepSeek', 'qwen-oauth':'Qwen подписка', alibaba:'Qwen API', 'alibaba-coding-plan':'Qwen Coding Plan', openrouter:'OpenRouter', nous:'Nous', gemini:'Gemini', xai:'xAI', zai:'GLM', minimax:'MiniMax', 'kimi-coding':'Kimi' }));
+const providerNames = new Map(Object.entries({ 'openai-codex':'GPT (Codex)', openai:'OpenAI API', anthropic:'Claude', deepseek:'DeepSeek', 'qwen-oauth':'Qwen subscription', alibaba:'Qwen API', 'alibaba-coding-plan':'Qwen Coding Plan', openrouter:'OpenRouter', nous:'Nous', gemini:'Gemini', xai:'xAI', zai:'GLM', minimax:'MiniMax', 'kimi-coding':'Kimi' }));
 const slugOK = id => typeof id === 'string' && /^[a-z0-9][a-z0-9_.:-]{0,95}$/.test(id);
 export function selectedProviders(saved) {
   return Array.isArray(saved) ? [...new Set(saved.filter(slugOK))].slice(0, 100) : ['openai-codex'];
@@ -23,9 +120,9 @@ export function providerWindows(provider) {
     resets_at: valid(g.resets_at_ms) && g.resets_at_ms <= 8.64e15 ? new Date(g.resets_at_ms).toISOString() : null }));
   return usage?.windows ?? [];
 }
-export function balanceTexts(result) {
+export function balanceTexts(result, lang = ENGLISH) {
   return (result?.balances ?? []).filter(b => ['CNY','USD'].includes(b.currency) && typeof b.amount === 'string' && /^\d{1,15}(?:\.\d{1,8})?$/.test(b.amount))
-    .map(b => `${new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 8}).format(Number(b.amount))} ${b.currency}`);
+    .map(b => `${fmt(Number(b.amount), lang, 8)} ${b.currency}`);
 }
 
 export function quotaWindows(options, now = Date.now(), includeExpired = false) {
@@ -40,27 +137,29 @@ export function quotaWindows(options, now = Date.now(), includeExpired = false) 
     (includeExpired || !w.resets_at || Date.parse(w.resets_at) > now)) ?? null);
 }
 
-export function quotaTooltip(short, long, now = Date.now()) {
-  return [['5 часов', short], ['Неделя', long]].map(([label, window]) => resetLine(label, window, now));
+export function quotaTooltip(short, long, now = Date.now(), lang = ENGLISH) {
+  return [[lang.strings.five, short], [lang.strings.week, long]].map(([label, window]) => resetLine(label, window, now, lang));
 }
 
-function resetLine(label, window, now) {
+function resetLine(label, window, now, lang) {
+    const t = lang.strings;
     const reset = Date.parse(window?.resets_at);
-    if (!Number.isFinite(reset)) return `${label}: время сброса неизвестно`;
+    if (!Number.isFinite(reset)) return `${label}: ${t.unknownReset}`;
     const left = reset - now;
-    if (left <= 0) return `${label}: ждём обновления лимита`;
+    if (left <= 0) return `${label}: ${t.refreshing}`;
     const minutes = Math.floor(left / 60000);
-    if (!minutes) return `${label}: до сброса меньше минуты`;
+    if (!minutes) return `${label}: ${t.underMinute}`;
     const d = Math.floor(minutes / 1440), h = Math.floor(minutes / 60) % 24, m = minutes % 60;
-    const duration = d ? `${d} д${h ? ` ${h} ч` : ''}`
-      : [h && `${h} ч`, m && `${m} мин`].filter(Boolean).join(' ');
-    return `${label}: сброс через ${duration}`;
+    const duration = d ? `${fmt(d,lang)}${t.d}${h ? ` ${fmt(h,lang)}${t.h}` : ''}`
+      : [h && `${fmt(h,lang)}${t.h}`, m && `${fmt(m,lang)}${t.m}`].filter(Boolean).join(' ');
+    return `${label}: ${t.resetsIn} ${duration}`;
 }
 
-export function contextLabel(usage) {
+export function contextLabel(usage, lang = ENGLISH) {
+  const {context,k} = lang.strings;
   const n = usage?.context_used;
-  if (!valid(n) || (n === 0 && !usage.context_max)) return 'Контекст —';
-  return `Контекст ${usage.context_estimated ? '≈' : ''}${n < 1000 ? exact.format(n) : `${ru.format(n / 1000)} тыс.`}`;
+  if (!valid(n) || (n === 0 && !usage.context_max)) return `${context} —`;
+  return `${context} ${usage.context_estimated ? '≈' : ''}${n < 1000 ? fmt(n,lang) : `${fmt(n / 1000,lang)}${k}`}`;
 }
 
 const hasContext = usage => valid(usage?.context_used) &&
@@ -98,7 +197,7 @@ export function contextQuery(scope, busy) {
     enabled: scope.enabled && !!scope.sessionId && !busy,
     queryFn: async () => {
       const usage = await scope.request('session.context_breakdown', { session_id: scope.sessionId });
-      if (!hasContext(usage)) throw new Error('Контекст ещё недоступен');
+      if (!hasContext(usage)) throw new Error('Context unavailable');
       return { context_used: usage.context_used, context_max: usage.context_max, context_estimated: usage.context_estimated };
     },
     staleTime: Infinity,
@@ -142,7 +241,7 @@ function useScope() {
     if (!remoteOwner) return host.request(method, params);
     const routes = await host.profileRoutes();
     const route = routes.find(r => r.connectionId === connection && r.profile === profile);
-    if (!route) throw new Error('Профиль чата недоступен');
+    if (!route) throw new Error('Chat profile unavailable');
     return host.requestProfile(route, method, params);
   }
   return { enabled, connection, profile, storedId, sessionId, request, unresolved, activeProfile, activeConnection };
@@ -165,15 +264,15 @@ function chip(text, title, focusable = false) {
   });
 }
 
-function QuotaCountdown({ windows, generic = false }) {
+function QuotaCountdown({ windows, lang, generic = false }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
   return jsx('div', { className: 'whitespace-nowrap tabular-nums',
-    children: (generic ? windows.map(w => resetLine(`${w.label}${w.scope === 'model' ? ' (модели)' : ''} · ${percent(w, now)}`, w, now))
-      : quotaTooltip(...windows, now)).map((line, i) => jsx('div', { children: line }, i)) });
+    children: (generic ? windows.map(w => resetLine(`${w.label}${w.scope === 'model' ? ` (${lang.strings.models})` : ''} · ${percent(w, lang, now)}`, w, now, lang))
+      : quotaTooltip(...windows, now, lang)).map((line, i) => jsx('div', { children: line }, i)) });
 }
 
 function useCatalog(scope, enabled) {
@@ -187,8 +286,8 @@ function useCatalog(scope, enabled) {
   });
 }
 
-const percent = (w, now = Date.now()) => w && valid(w.used_percent) && w.used_percent <= 100 &&
-  (!w.resets_at || Date.parse(w.resets_at) > now) ? `${ru.format(100 - w.used_percent)}%` : '—';
+const percent = (w, lang, now = Date.now()) => w && valid(w.used_percent) && w.used_percent <= 100 &&
+  (!w.resets_at || Date.parse(w.resets_at) > now) ? `${fmt(100 - w.used_percent, lang)}%` : '—';
 
 function providerChip(text, label) {
   return jsx(Tip, {
@@ -197,7 +296,8 @@ function providerChip(text, label) {
   });
 }
 
-function Limits({ preferences, rest }) {
+function Limits({ preferences, rest, language }) {
+  const lang = languageStrings(useValue(language));
   const scope = useScope();
   const selected = useValue(preferences);
   const q = useCatalog(scope, selected.length > 0);
@@ -206,40 +306,66 @@ function Limits({ preferences, rest }) {
   const balance = useQuery({ queryKey: ['gpt-status','deepseek-balance',scope.connection,scope.profile],
     enabled: sameProfile && typeof rest === 'function' && selected.includes('deepseek'),
     queryFn: () => rest('/deepseek-balance', {timeoutMs: 12000}), staleTime: 60000, refetchInterval: 120000, retry: false });
-  return selected.map(id => jsx(ProviderReading, {id, data, deepseek: sameProfile && !balance.isError ? balance.data : null}, id));
+  return selected.map(id => jsx(ProviderReading, {id, data, lang, deepseek: sameProfile && !balance.isError ? balance.data : null}, id));
 }
 
-function ProviderReading({ id, data, deepseek }) {
+function ProviderReading({ id, data, deepseek, lang }) {
+  const t = lang.strings;
   const row = data?.providers?.find(p => p.slug === id);
-  const name = providerNames.get(id) || row?.name || id;
+  const name = (id === 'qwen-oauth' ? t.qwen : providerNames.get(id)) || row?.name || id;
   if (id === 'openai-codex') {
     const [short,long] = quotaWindows(data);
-    return providerChip(`GPT 5ч ${percent(short)} · 7д ${percent(long)}`, jsx(QuotaCountdown, {windows: quotaWindows(data, Date.now(), true)}));
+    return providerChip(`GPT ${t.gh} ${percent(short, lang)} · ${t.gd} ${percent(long, lang)}`, jsx(QuotaCountdown, {lang, windows: quotaWindows(data, Date.now(), true)}));
   }
   if (id === 'deepseek') {
-    const amounts = balanceTexts(deepseek);
+    const amounts = balanceTexts(deepseek, lang);
     const nonzero = amounts.filter(text => !/^0 /.test(text));
-    if (amounts.length) return providerChip(`DeepSeek ${(nonzero.length ? nonzero : amounts).join(' · ')}`, `Баланс API: ${amounts.join(' · ')}`);
-    return providerChip('DeepSeek —', deepseek?.state === 'not_configured' ? 'Нет ключа DeepSeek в этом профиле' : 'Баланс недоступен. Проверь серверную часть плагина и активный профиль.');
+    if (amounts.length) return providerChip(`DeepSeek ${(nonzero.length ? nonzero : amounts).join(' · ')}`, `${t.balance}: ${amounts.join(' · ')}`);
+    return providerChip('DeepSeek —', deepseek?.state === 'not_configured' ? t.noKey : t.noBalance);
   }
   const windows = providerWindows(row).filter(w => typeof w.label === 'string' && valid(w.used_percent) && w.used_percent <= 100);
   const account = windows.filter(w => w.scope !== 'model');
   const shown = account.length ? account : windows;
-  if (shown.length) return providerChip(`${name}${account.length ? '' : ' (модели)'} ${shown.slice(0, 2).map(w => percent(w)).join(' · ')}`,
-    jsx(QuotaCountdown, {windows, generic:true}));
+  if (shown.length) return providerChip(`${name}${account.length ? '' : ` (${lang.strings.models})`} ${shown.slice(0, 2).map(w => percent(w, lang)).join(' · ')}`,
+    jsx(QuotaCountdown, {windows, lang, generic:true}));
   const pooled = row?.usage?.accounts?.filter(a => a.state !== 'unavailable')?.length > 1;
-  return providerChip(`${name} —`, pooled ? 'Несколько аккаунтов: квоты не объединяются.' : 'Hermes не получил квоту или баланс для этого подключения.');
+  return providerChip(`${name} —`, pooled ? t.pooled : t.noQuota);
 }
 
-function Settings({ preferences, save }) {
+function LanguageSettings({ settings, saveLanguage, copy, lang }) {
+  const t = lang.strings;
+  const [draft,setDraft] = useState(() => settings?.pack ? JSON.stringify(settings.pack,null,2) : '');
+  const [status,setStatus] = useState('');
+  return jsx('fieldset', {className:'space-y-2',children:[
+    jsx('label', {children:[t.language, ' ', jsx('select', {
+      className:'bg-background text-foreground', value:settings?.mode ?? 'en',
+      onChange:e => { saveLanguage({...settings,mode:e.currentTarget.value}); setStatus(''); },
+      children:[['en','English'],['ru','Русский'],['custom',t.custom]].map(([id,name]) => jsx('option',{value:id,children:name},id))
+    }, 'select')]}, 'lang'),
+    settings?.mode === 'custom' && jsx('div', {className:'space-y-2',children:[
+      jsx('p',{children:t.customHelp},'help'),
+      jsx('button',{type:'button',onClick:async () => {try { setStatus(await copy?.(translationPrompt) ? 'copied' : 'copyError'); } catch {setStatus('copyError');}},children:t.copy},'copy'),
+      status === 'copyError' && jsx('textarea',{readOnly:true,value:translationPrompt,rows:5,className:'block w-full', 'aria-label':t.copy},'prompt'),
+      jsx('textarea',{value:draft,onChange:e => setDraft(e.currentTarget.value),maxLength:20000,rows:6,className:'block w-full','aria-label':t.json,placeholder:t.json},'json'),
+      jsx('button',{type:'button',onClick:() => {try {saveLanguage({mode:'custom',pack:parseTranslation(draft)}); setStatus('');} catch {setStatus('invalid');}},children:t.apply},'apply'),
+      status && jsx('p',{role:'status',children:t[status]},'status')
+    ]},'custom')
+  ]});
+}
+
+function Settings({ preferences, save, language, saveLanguage, copy }) {
+  const settings = useValue(language);
+  const lang = languageStrings(settings);
   const selected = useValue(preferences);
   const scope = useScope();
   const q = useCatalog(scope, true);
   const options = new Map(providerNames);
+  options.set('qwen-oauth',lang.strings.qwen);
   for (const p of q.data?.providers ?? []) if (slugOK(p.slug) && !options.has(p.slug)) options.set(p.slug, p.name || p.slug);
   for (const id of selected) if (!options.has(id)) options.set(id, id);
   return jsx('section', { className:'space-y-3', children:[
-    jsx('p', {children:'Выбери провайдеров для нижней полосы. Прочерк означает, что показатель для подключения недоступен. Настройка сохраняется сразу.'}, 'intro'),
+    jsx(LanguageSettings,{settings,saveLanguage,copy,lang},'language'),
+    jsx('p', {children:lang.strings.intro}, 'intro'),
     jsx('div', {className:'grid gap-2 sm:grid-cols-2', children:[...options].map(([id,name]) => jsx('label', {
       className:'flex items-center gap-2', children:[
         jsx('input', {type:'checkbox', checked:selected.includes(id), onChange:e => {
@@ -250,7 +376,9 @@ function Settings({ preferences, save }) {
   ] });
 }
 
-function Context({ cache }) {
+function Context({ cache, language }) {
+  const lang = languageStrings(useValue(language));
+  const t = lang.strings;
   const scope = useScope();
   const reported = useValue(host.state.focusedUsage ?? empty);
   const busy = useValue(host.state.busy);
@@ -275,17 +403,22 @@ function Context({ cache }) {
   }, [cache, connection, profile, storedId, scope.enabled, fresh]);
 
   const loading = !usage && scope.enabled && !!scope.sessionId && q.isFetching;
-  const label = loading ? 'Контекст …' : contextLabel(usage);
-  const title = !usage ? (loading ? 'Hermes запрашивает контекст чата' : 'Hermes ещё не сообщил контекст этого чата. Обычно он появляется после ответа.')
-    : `${saved ? 'Последнее сохранённое значение: ' : ''}${usage.context_estimated ? 'Оценка: ' : ''}${exact.format(usage.context_used)}${usage.context_max > 0 ? ` / ${exact.format(usage.context_max)}` : ''} токенов в контексте текущего чата`;
+  const label = loading ? `${t.context} …` : contextLabel(usage,lang);
+  const title = !usage ? (loading ? t.loading : t.noContext)
+    : `${saved ? `${t.cached}: ` : ''}${usage.context_estimated ? `${t.estimate}: ` : ''}${fmt(usage.context_used,lang,0)}${usage.context_max > 0 ? ` / ${fmt(usage.context_max,lang,0)}` : ''} ${t.tokens}`;
   return chip(label, title);
 }
 
 export default {
   id: 'gpt-status',
-  name: 'Лимиты GPT и контекст',
+  name: 'GPT Status',
   register(ctx) {
     const cache = contextCache(ctx.storage);
+    const language = atom(ctx.storage?.get('language-v1', {mode:'en'}) ?? {mode:'en'});
+    const saveLanguage = value => {
+      ctx.storage?.set('language-v1', value);
+      language.set(value);
+    };
     const preferences = atom(selectedProviders(ctx.storage?.get('visible-providers', null)));
     const save = value => {
       const selected = selectedProviders(value);
@@ -295,8 +428,8 @@ export default {
     host.onEvent?.('message.complete', event => {
       void queryClient.invalidateQueries(contextEventFilter(event));
     });
-    ctx.register({ id: 'limits', area: 'statusBar.right', order: 900, render: () => jsx(Limits, {preferences, rest:ctx.rest}) });
-    ctx.registerSettingsPage?.({id:'providers', title:'Лимиты и балансы', icon:'graph', render:() => jsx(Settings, {preferences, save})});
-    ctx.register({ id: 'context', area: 'statusBar.right', order: 901, render: () => jsx(Context, { cache }) });
+    ctx.register({ id: 'limits', area: 'statusBar.right', order: 900, render: () => jsx(Limits, {preferences, language, rest:ctx.rest}) });
+    ctx.registerSettingsPage?.({id:'providers', title:'GPT Status', icon:'graph', render:() => jsx(Settings, {preferences, save, language, saveLanguage, copy:ctx.os?.writeClipboard})});
+    ctx.register({ id: 'context', area: 'statusBar.right', order: 901, render: () => jsx(Context, { cache, language }) });
   }
 };

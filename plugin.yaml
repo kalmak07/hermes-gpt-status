@@ -1,8 +1,15 @@
 name: gpt-status
 label: GPT Status
-version: '1.1.0'
+version: '1.1.1'
 author: kalmak07
 homepage: https://github.com/kalmak07/hermes-gpt-status
 requires_hermes: '>=0.23.0'
 description: Select provider quotas, DeepSeek API balance and active chat context in the Hermes Desktop status bar.
 tags: [desktop, codex, status-bar, context]
+config_schema:
+  deepseek_api_key:
+    type: secret
+    env: DEEPSEEK_API_KEY
+    required: false
+    label: DeepSeek API key
+    description: Optional. Reuses the active profile's DeepSeek key for read-only balance checks.

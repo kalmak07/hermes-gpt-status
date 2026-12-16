@@ -4,12 +4,12 @@
 
 See how much Codex quota you have left and how much context the current chat uses, without leaving the chat. GPT Status adds two readouts to the right of the Hermes Desktop status bar.
 
-![Hermes Desktop status bar showing GPT quota and chat context; account values are masked](docs/status-bar.png)
+![Hermes Desktop status bar in Russian mode; account values are masked](docs/status-bar.png)
 
-- **GPT 5ч / 7д** shows the percentage **remaining** in the 5-hour and weekly Codex windows. Hover over it (or focus it with Tab) to see both reset countdowns. The popup follows the active Hermes theme.
-- **Контекст** shows the focused chat's context occupancy in tokens, not the sum of tokens spent across the conversation. `≈` marks an estimate. Hover over the number for details. The last known reading is cached per chat and can appear before a fresh one arrives.
+- **GPT 5h / 7d** shows the percentage **remaining** in the 5-hour and weekly Codex windows. Hover over it (or focus it with Tab) to see both reset countdowns. The popup follows the active Hermes theme.
+- **Context** shows the focused chat's context occupancy in tokens, not the sum of tokens spent across the conversation. `≈` marks an estimate. Hover over the number for details. The last known reading is cached per chat and can appear before a fresh one arrives.
 
-The widget currently uses Russian labels. The plugin is free and open source.
+English is the default. Choose Russian or import your own translation in the plugin settings. The plugin is free and open source.
 
 ## Install
 
@@ -25,9 +25,13 @@ To install manually, copy [`desktop/plugin.js`](desktop/plugin.js) to `desktop-p
 
 ## Choose providers
 
-Open **Settings → Plugins → Лимиты и балансы**. Codex is selected by default; you can also select Claude, DeepSeek, Qwen connections, OpenRouter, Nous, and other providers from the Hermes catalog. The bar shows remaining quota when Hermes returns numeric windows. It does not merge multiple accounts or turn model rate limits into monetary balances.
+Open **Settings → Plugins → GPT Status**. Codex is selected by default; you can also select Claude, DeepSeek, Qwen connections, OpenRouter, Nous, and other providers from the Hermes catalog. The bar shows remaining quota when Hermes returns numeric windows. It does not merge multiple accounts or turn model rate limits into monetary balances.
 
 DeepSeek API balance uses the optional package backend and the active profile's existing `DEEPSEEK_API_KEY`; enable the package for that profile. A manual copy of `desktop/plugin.js` alone cannot provide this balance. The selected DeepSeek indicator makes a read-only request to `api.deepseek.com/user/balance` through the backend; the key never reaches the Desktop renderer. Other balances, including OpenAI API and Qwen billing, are not inferred from usage estimates.
+
+## Translate the widget
+
+In **Settings → Plugins → GPT Status → Language**, select **English**, **Русский**, or **Custom translation**. To use your own AI, copy the provided prompt, replace `YOUR_TARGET_LANGUAGE` with your language, and send it to the AI of your choice. Paste its JSON reply into **Translation JSON** and click **Apply translation**. You can also edit the JSON by hand. Missing strings use English. The plugin stores the translation locally and sends nothing to a translation service.
 
 ## When a number is missing
 
